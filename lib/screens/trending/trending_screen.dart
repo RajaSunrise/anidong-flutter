@@ -1,6 +1,7 @@
 // lib/screens/trending/trending_screen.dart
 
 import 'package:anidong/data/models/show_model.dart';
+import 'package:anidong/data/services/scraping_service.dart';
 import 'package:anidong/providers/trending_provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -225,6 +226,10 @@ class TrendingScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               child: CachedNetworkImage(
                 imageUrl: show.coverImageUrl ?? '',
+                httpHeaders: ScrapingService.getImageHeaders(
+                  show.coverImageUrl,
+                  type: show.type,
+                ),
                 width: 64,
                 height: 80,
                 fit: BoxFit.cover,

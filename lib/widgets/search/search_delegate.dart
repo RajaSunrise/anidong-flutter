@@ -3,6 +3,7 @@
 import 'package:anidong/data/models/episode_model.dart';
 import 'package:anidong/data/models/show_model.dart';
 import 'package:anidong/data/services/api_service.dart';
+import 'package:anidong/data/services/scraping_service.dart';
 import 'package:anidong/screens/video_player_screen.dart';
 import 'package:anidong/utils/app_colors.dart';
 import 'package:anidong/widgets/glass_card.dart';
@@ -167,6 +168,10 @@ class AnidongSearchDelegate extends SearchDelegate {
                 borderRadius: BorderRadius.circular(8),
                 child: CachedNetworkImage(
                   imageUrl: show.coverImageUrl ?? '',
+                  httpHeaders: ScrapingService.getImageHeaders(
+                    show.coverImageUrl,
+                    type: show.type,
+                  ),
                   width: 60,
                   height: 80,
                   fit: BoxFit.cover,

@@ -1,6 +1,7 @@
 // lib/screens/home/widgets/hero_slider.dart
 
 import 'package:anidong/data/models/show_model.dart';
+import 'package:anidong/data/services/scraping_service.dart';
 import 'package:anidong/providers/home_provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:card_swiper/card_swiper.dart';
@@ -82,6 +83,10 @@ class _HeroSlideItem extends StatelessWidget {
       // Menggunakan bannerImageUrl dari objek Show
       imageUrl: show.bannerImageUrl ?? show.coverImageUrl ?? '',
       fit: BoxFit.cover,
+      httpHeaders: ScrapingService.getImageHeaders(
+        show.bannerImageUrl ?? show.coverImageUrl,
+        type: show.type,
+      ),
       // Performance: Large banner images are decoded at 600px width to save memory
       // while maintaining visual fidelity on most mobile displays.
       memCacheWidth: 600,

@@ -2,6 +2,7 @@
 
 import 'package:anidong/data/models/episode_model.dart';
 import 'package:anidong/data/models/show_model.dart';
+import 'package:anidong/data/services/scraping_service.dart';
 import 'package:anidong/providers/home_provider.dart';
 import 'package:anidong/screens/home/widgets/hero_slider.dart';
 import 'package:anidong/screens/show_details_screen.dart';
@@ -172,6 +173,10 @@ class HomeScreen extends StatelessWidget {
                             child: CachedNetworkImage(
                               imageUrl: episode.thumbnailUrl ?? '',
                               fit: BoxFit.cover,
+                              httpHeaders: ScrapingService.getImageHeaders(
+                                episode.thumbnailUrl,
+                                type: episode.show?.type,
+                              ),
                               // Performance: memCacheWidth/Height reduces memory footprint by decoding
                               // the image at the display size rather than its full resolution.
                               memCacheWidth: 250,
@@ -309,6 +314,10 @@ class HomeScreen extends StatelessWidget {
                         child: CachedNetworkImage(
                           imageUrl: show.coverImageUrl ?? '',
                           fit: BoxFit.cover,
+                          httpHeaders: ScrapingService.getImageHeaders(
+                            show.coverImageUrl,
+                            type: show.type,
+                          ),
                           // Performance: Reduces memory usage by caching decoded image at 250px width.
                           memCacheWidth: 250,
                           placeholder: (context, url) =>

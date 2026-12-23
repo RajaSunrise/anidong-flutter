@@ -1,6 +1,7 @@
 // lib/screens/history/history_screen.dart
 
 import 'package:anidong/data/models/episode_model.dart';
+import 'package:anidong/data/services/scraping_service.dart';
 import 'package:anidong/providers/local_data_provider.dart';
 import 'package:anidong/screens/video_player_screen.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -128,6 +129,10 @@ class HistoryScreen extends StatelessWidget {
                     ? CachedNetworkImage(
                         imageUrl: episode.thumbnailUrl!,
                         fit: BoxFit.cover,
+                        httpHeaders: ScrapingService.getImageHeaders(
+                          episode.thumbnailUrl,
+                          type: episode.show?.type,
+                        ),
                         // Performance: Caching small thumbnails at 150px width.
                         memCacheWidth: 150,
                         placeholder: (context, url) => Container(

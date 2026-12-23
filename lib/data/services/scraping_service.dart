@@ -50,12 +50,55 @@ class ScrapingService {
     'Accept-Language': 'en-US,en;q=0.9',
   };
 
+  static String _withTrailingSlash(String url) =>
+      url.endsWith('/') ? url : '$url/';
+
   static Map<String, String> getAnichinHeaders() {
-    return {...defaultHeaders, 'Referer': anichinBaseUrl};
+    return {...defaultHeaders, 'Referer': _withTrailingSlash(anichinBaseUrl)};
   }
 
   static Map<String, String> getAnoboyHeaders() {
-    return {...defaultHeaders, 'Referer': anoboyBaseUrl};
+    return {...defaultHeaders, 'Referer': _withTrailingSlash(anoboyBaseUrl)};
+  }
+
+  /// Headers for loading remote poster/thumbnail images.
+  ///
+  /// Anichin (donghua) is behind Cloudflare and returns 403 for image requests
+  /// without a matching Referer. Choosing the headers based on the image URL
+  /// (with an optional content type fallback) makes donghua images load in
+  /// every screen while keeping anime images working as before.
+  static Map<String, String> getImageHeaders(String? imageUrl,
+      {String? type}) {
+    final url = imageUrl?.toLowerCase() ?? '';
+    final anichinHost = Uri.tryParse(anichinBaseUrl)?.host.toLowerCase() ?? '';
+    final anoboyHost = Uri.tryParse(anoboyBaseUrl)?.host.toLowerCase() ?? '';
+
+    final isAnoboy = (anoboyHost.isNotEmpty && url.contains(anoboyHost)) ||
+        url.contains('anoboy');
+    final isAnichin = (anichinHost.isNotEmpty && url.contains(anichinHost)) ||
+        url.contains('anichin');
+
+    if (isAnichin && !isAnoboy) {
+      return _imageHeaders(getAnichinHeaders());
+    }
+    if (isAnoboy) {
+      return _imageHeaders(getAnoboyHeaders());
+    }
+    if (type == 'donghua') {
+      return _imageHeaders(getAnichinHeaders());
+    }
+    if (type == 'anime') {
+      return _imageHeaders(getAnoboyHeaders());
+    }
+    return _imageHeaders(defaultHeaders);
+  }
+
+  static Map<String, String> _imageHeaders(Map<String, String> base) {
+    return {
+      ...base,
+      'Accept':
+          'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+    };
   }
 
   static void updateBaseUrls(String anoboy, String anichin) {
@@ -79,15 +122,39 @@ class ScrapingService {
 
   String _extractImageUrl(Element? imgElement, {String? baseUrl}) {
     if (imgElement == null) return '';
-    String thumb = imgElement.attributes['data-src'] ??
-        imgElement.attributes['data-lazy-src'] ??
-        imgElement.attributes['src'] ??
-        '';
+
+    String thumb = '';
+    const lazyAttributes = [
+      'data-src',
+      'data-lazy-src',
+      'data-original',
+      'data-lazy',
+      'src',
+    ];
+    for (final attribute in lazyAttributes) {
+      final value = imgElement.attributes[attribute]?.trim() ?? '';
+      // Skip inline placeholders (data:image/...) used by lazy loaders.
+      if (value.isNotEmpty && !value.startsWith('data:')) {
+        thumb = value;
+        break;
+      }
+    }
 
     if (thumb.isEmpty) {
-      final srcset = imgElement.attributes['srcset'];
-      if (srcset != null && srcset.isNotEmpty) {
-        thumb = srcset.split(',').first.trim().split(' ').first;
+      const srcsetAttributes = [
+        'srcset',
+        'data-srcset',
+        'data-lazy-srcset',
+      ];
+      for (final attribute in srcsetAttributes) {
+        final srcset = imgElement.attributes[attribute]?.trim() ?? '';
+        if (srcset.isNotEmpty) {
+          final candidate = srcset.split(',').first.trim().split(' ').first;
+          if (candidate.isNotEmpty && !candidate.startsWith('data:')) {
+            thumb = candidate;
+            break;
+          }
+        }
       }
     }
 
@@ -214,6 +281,7 @@ class ScrapingService {
                 title: showTitle,
                 type: 'donghua',
                 status: 'ongoing',
+                coverImageUrl: thumb,
                 genres: [],
               ),
             ),
@@ -386,7 +454,7 @@ class ScrapingService {
           final title = h2 != null ? h2.text.trim() : titleElement.text.trim();
           final rawUrl = linkElement.attributes['href'] ?? '';
           final url = _normalizeUrl(rawUrl, anichinBaseUrl);
-          final thumb = imgElement?.attributes['src'] ?? '';
+          final thumb = _extractImageUrl(imgElement, baseUrl: anichinBaseUrl);
 
           String status = 'ongoing';
           final statusEl = element.querySelector('.status') ??
@@ -1581,6 +1649,8 @@ class ScrapingService {
           final url = _normalizeUrl(rawUrl, anichinBaseUrl);
           final numText = epEl.querySelector('.epl-num')?.text.trim() ?? '';
           final title = epEl.querySelector('.epl-title')?.text.trim() ?? '';
+          final thumb =
+              _extractImageUrl(epEl.querySelector('img'), baseUrl: anichinBaseUrl);
 
           if (url.isNotEmpty) {
             final absoluteUrl = _normalizeUrl(url, anichinBaseUrl);
@@ -1591,6 +1661,7 @@ class ScrapingService {
                 episodeNumber: int.tryParse(numText) ?? 0,
                 title: title,
                 videoUrl: '',
+                thumbnailUrl: thumb,
                 originalUrl: _normalizeUrl(url, anichinBaseUrl),
               ),
             );
@@ -1779,6 +1850,8 @@ class ScrapingService {
             final url = _normalizeUrl(rawUrl, anichinBaseUrl);
             final numText = epEl.querySelector('.epl-num')?.text.trim() ?? '';
             final title = epEl.querySelector('.epl-title')?.text.trim() ?? '';
+            final thumb = _extractImageUrl(epEl.querySelector('img'),
+                baseUrl: anichinBaseUrl);
 
             if (url.isNotEmpty) {
               final absoluteUrl = _normalizeUrl(url, anichinBaseUrl);
@@ -1789,6 +1862,7 @@ class ScrapingService {
                   episodeNumber: int.tryParse(numText) ?? 0,
                   title: title,
                   videoUrl: '',
+                  thumbnailUrl: thumb,
                   originalUrl: _normalizeUrl(url, anichinBaseUrl),
                 ),
               );
@@ -1805,6 +1879,25 @@ class ScrapingService {
             status: 'ongoing',
             genres: [],
           );
+
+      String? coverImage = show.coverImageUrl;
+      if (coverImage == null || coverImage.isEmpty) {
+        final coverEl = document.querySelector('.thumb img') ??
+            document.querySelector('.ts-post-image') ??
+            document.querySelector('.wp-post-image');
+        final extractedCover =
+            _extractImageUrl(coverEl, baseUrl: anichinBaseUrl);
+        if (extractedCover.isNotEmpty) {
+          coverImage = extractedCover;
+        } else {
+          final ogImage = document
+              .querySelector('meta[property="og:image"]')
+              ?.attributes['content'];
+          final normalizedOg = _normalizeUrl(ogImage, anichinBaseUrl);
+          if (normalizedOg.isNotEmpty) coverImage = normalizedOg;
+        }
+      }
+
       final updatedShow = Show(
         id: show.id,
         title: show.title,
@@ -1812,7 +1905,7 @@ class ScrapingService {
         status: show.status,
         genres: show.genres,
         originalUrl: show.originalUrl ?? showUrl,
-        coverImageUrl: show.coverImageUrl,
+        coverImageUrl: coverImage,
         rating: extractedRating ?? show.rating,
         episodes: allEpisodes.isNotEmpty ? allEpisodes : null,
       );

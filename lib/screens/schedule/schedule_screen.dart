@@ -1,5 +1,6 @@
 import 'package:anidong/data/models/show_model.dart';
 import 'package:anidong/data/services/api_service.dart';
+import 'package:anidong/data/services/scraping_service.dart';
 import 'package:anidong/screens/show_details_screen.dart';
 import 'package:anidong/utils/app_colors.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -239,6 +240,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   ? CachedNetworkImage(
                       imageUrl: show.coverImageUrl!,
                       fit: BoxFit.cover,
+                      httpHeaders: ScrapingService.getImageHeaders(
+                        show.coverImageUrl,
+                        type: show.type,
+                      ),
                       width: double.infinity,
                       memCacheWidth: 300,
                       placeholder: (context, url) => Container(

@@ -296,7 +296,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 height: 90,
                                 fit: BoxFit.cover,
                                 memCacheWidth: 200,
-                                httpHeaders: ScrapingService.getAnoboyHeaders(),
+                                httpHeaders: ScrapingService.getImageHeaders(show.coverImageUrl, type: show.type),
                                 errorWidget: (context, url, error) => Container(
                                     color: AppColors.surface,
                                     width: 70,

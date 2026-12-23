@@ -1,6 +1,7 @@
 import 'package:anidong/data/models/episode_model.dart';
 import 'package:anidong/data/models/show_model.dart';
 import 'package:anidong/data/services/api_service.dart';
+import 'package:anidong/data/services/scraping_service.dart';
 import 'package:anidong/screens/video_player_screen.dart';
 import 'package:anidong/services/ad_service.dart';
 import 'package:anidong/widgets/star_rating.dart';
@@ -108,6 +109,10 @@ class _ShowDetailsScreenState extends State<ShowDetailsScreen> {
           borderRadius: BorderRadius.circular(8),
           child: CachedNetworkImage(
             imageUrl: _show.coverImageUrl ?? '',
+            httpHeaders: ScrapingService.getImageHeaders(
+              _show.coverImageUrl,
+              type: _show.type,
+            ),
             width: 120,
             height: 180,
             fit: BoxFit.cover,
@@ -364,6 +369,10 @@ class _ShowDetailsScreenState extends State<ShowDetailsScreen> {
               CachedNetworkImage(
                 imageUrl: ep.thumbnailUrl!,
                 fit: BoxFit.cover,
+                httpHeaders: ScrapingService.getImageHeaders(
+                  ep.thumbnailUrl,
+                  type: ep.show?.type ?? _show.type,
+                ),
                 // Performance: Episode grid thumbnails optimized with memCacheWidth.
                 memCacheWidth: 300,
                 placeholder: (context, url) =>
